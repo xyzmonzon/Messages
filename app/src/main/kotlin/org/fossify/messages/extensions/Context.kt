@@ -53,6 +53,7 @@ import org.fossify.messages.R
 import org.fossify.messages.databases.MessagesDatabase
 import org.fossify.messages.helpers.AttachmentUtils.parseAttachmentNames
 import org.fossify.messages.helpers.Config
+import org.fossify.messages.helpers.CurrentOpenThread
 import org.fossify.messages.helpers.FILE_SIZE_NONE
 import org.fossify.messages.helpers.MAX_MESSAGE_LENGTH
 import org.fossify.messages.helpers.MESSAGES_LIMIT
@@ -1068,6 +1069,17 @@ fun Context.showReceivedMessageNotification(
     threadId: Long,
     bitmap: Bitmap?,
 ) {
+    // If the conversation is already open on screen, don't post a notification at all: just mark the
+    // thread read. Posting-then-cancelling was a lost race (the EventBus cancel could land before the
+    // notification appeared) and it briefly alerted even when it worked. Suppressing at the source
+    // also clears the unread badge in the conversation list immediately.
+    if (CurrentOpenThread.isOpen(threadId)) {
+        ensureBackgroundThread {
+            markThreadMessagesRead(threadId)
+        }
+        return
+    }
+
     Handler(Looper.getMainLooper()).post {
         notificationHelper.showMessageNotification(
             messageId = messageId,

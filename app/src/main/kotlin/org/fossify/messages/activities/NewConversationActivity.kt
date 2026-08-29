@@ -283,7 +283,8 @@ class NewConversationActivity : SimpleActivity() {
                 ) == true
             ) {
                 val uris = intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
-                putExtra(THREAD_ATTACHMENT_URIS, uris)
+                // Uri is Parcelable, not Serializable; use the Parcelable extra so the list survives the trip.
+                putParcelableArrayListExtra(THREAD_ATTACHMENT_URIS, uris)
             }
 
             startActivity(this)

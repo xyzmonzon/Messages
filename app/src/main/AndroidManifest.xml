@@ -38,6 +38,12 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme">
 
+        <!-- Declares the app to Android Auto as a messaging (notification) app so Auto recognises
+             its MessagingStyle notifications and manages them under driving mode / DND. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
         <activity
             android:name=".activities.SplashActivity"
             android:exported="false"

@@ -257,6 +257,8 @@ class ConversationsAdapter(
         ensureBackgroundThread {
             conversationsMarkedAsRead.filter { conversation -> !conversation.read }.forEach {
                 activity.markThreadMessagesRead(it.threadId)
+                // Marking a thread read from the list should also clear its lingering notification.
+                activity.notificationManager.cancel(it.threadId.hashCode())
             }
 
             refreshConversationsAndFinishActMode()

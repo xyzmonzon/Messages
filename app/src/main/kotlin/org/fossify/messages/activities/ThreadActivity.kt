@@ -120,6 +120,8 @@ import org.fossify.messages.extensions.config
 import org.fossify.messages.extensions.conversationsDB
 import org.fossify.messages.extensions.copyToUri
 import org.fossify.messages.extensions.createTemporaryThread
+import org.fossify.messages.extensions.getParcelableArrayListExtraCompat
+import org.fossify.messages.extensions.getPickedContentUris
 import org.fossify.messages.extensions.deleteConversation
 import org.fossify.messages.extensions.deleteMessage
 import org.fossify.messages.extensions.deleteScheduledMessage
@@ -159,6 +161,8 @@ import org.fossify.messages.extensions.updateConversationArchivedStatus
 import org.fossify.messages.extensions.updateLastConversationMessage
 import org.fossify.messages.extensions.updateScheduledMessagesThreadId
 import org.fossify.messages.helpers.CAPTURE_AUDIO_INTENT
+import org.fossify.messages.helpers.CurrentOpenThread
+import org.fossify.messages.helpers.ThreadScrollDecider
 import org.fossify.messages.helpers.CAPTURE_PHOTO_INTENT
 import org.fossify.messages.helpers.CAPTURE_VIDEO_INTENT
 import org.fossify.messages.helpers.FILE_SIZE_NONE
@@ -286,6 +290,7 @@ class ThreadActivity : SimpleActivity() {
         )
 
         isActivityVisible = true
+        CurrentOpenThread.threadId = threadId
 
         notificationManager.cancel(threadId.hashCode())
 
@@ -319,6 +324,9 @@ class ThreadActivity : SimpleActivity() {
         saveDraftMessage()
         bus?.post(Events.RefreshConversations())
         isActivityVisible = false
+        if (CurrentOpenThread.isOpen(threadId)) {
+            CurrentOpenThread.threadId = null
+        }
     }
 
     override fun onStop() {
@@ -416,15 +424,15 @@ class ThreadActivity : SimpleActivity() {
 
         if (requestCode == CAPTURE_PHOTO_INTENT && capturedImageUri != null) {
             addAttachment(capturedImageUri!!)
-        } else if (data != null) {
+        } else if (resultData != null) {
             when (requestCode) {
                 CAPTURE_VIDEO_INTENT,
                 PICK_DOCUMENT_INTENT,
                 CAPTURE_AUDIO_INTENT,
                 PICK_PHOTO_INTENT,
-                PICK_VIDEO_INTENT -> addAttachment(data)
+                PICK_VIDEO_INTENT -> resultData.getPickedContentUris().forEach { addAttachment(it) }
 
-                PICK_CONTACT_INTENT -> addContactAttachment(data)
+                PICK_CONTACT_INTENT -> data?.let { addContactAttachment(it) }
                 PICK_SAVE_FILE_INTENT -> saveAttachments(resultData)
                 PICK_SAVE_DIR_INTENT -> saveAttachments(resultData)
             }
@@ -613,10 +621,20 @@ class ThreadActivity : SimpleActivity() {
                 val layoutManager = binding.threadMessagesList.layoutManager as LinearLayoutManager
                 val lastPosition = itemCount - 1
                 val lastVisiblePosition = layoutManager.findLastVisibleItemPosition()
-                val shouldScrollToBottom =
-                    currentList.lastOrNull() != latestThreadItems.lastOrNull() &&
-                            lastPosition - lastVisiblePosition == 1
-                updateMessages(latestThreadItems, if (shouldScrollToBottom) lastPosition else -1)
+                // Scroll down for a genuinely new last item only when the user is already parked at
+                // (or within one row of) the bottom. Being exactly at the bottom is diff == 0, which
+                // the old `== 1` check excluded — that is why incoming messages never auto-scrolled.
+                val lastItemChanged = currentList.lastOrNull() != latestThreadItems.lastOrNull()
+                val shouldScrollToBottom = ThreadScrollDecider.shouldScrollToBottom(
+                    lastItemChanged = lastItemChanged,
+                    lastAdapterPosition = lastPosition,
+                    lastVisiblePosition = lastVisiblePosition,
+                    noPosition = RecyclerView.NO_POSITION,
+                )
+                // The scroll runs in submitList's commit callback, after the new items are in, so the
+                // target must be the NEW last index (the old itemCount would land one row short).
+                val scrollTarget = if (shouldScrollToBottom) latestThreadItems.lastIndex else -1
+                updateMessages(latestThreadItems, scrollTarget, smoothScroll = shouldScrollToBottom)
             }
         }
 
@@ -957,7 +975,7 @@ class ThreadActivity : SimpleActivity() {
                 val uri = intent.getStringExtra(THREAD_ATTACHMENT_URI)!!.toUri()
                 addAttachment(uri)
             } else if (intent.extras?.containsKey(THREAD_ATTACHMENT_URIS) == true) {
-                (intent.getSerializableExtra(THREAD_ATTACHMENT_URIS) as? ArrayList<Uri>)?.forEach {
+                intent.getParcelableArrayListExtraCompat<Uri>(THREAD_ATTACHMENT_URIS)?.forEach {
                     addAttachment(it)
                 }
             }
@@ -1442,6 +1460,7 @@ class ThreadActivity : SimpleActivity() {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
             putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             launchActivityForResult(this, requestCode)
         }
     }
