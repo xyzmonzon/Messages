@@ -149,6 +149,7 @@ detekt {
 dependencies {
     implementation(libs.fossify.commons)
     implementation("org.fossify.sync:protocol")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation(libs.eventbus)
     implementation(libs.indicator.fast.scroll)
     implementation(libs.mmslib)

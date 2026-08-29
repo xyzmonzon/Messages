@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Permits cleartext WebSocket to the sync relay on the tailnet. The tailnet already encrypts all
+  transport, and sync frames are additionally Ed25519-signed end to end, so ws:// here is not
+  plaintext on the wire. A public/internet relay must use wss:// with a real certificate instead;
+  this scoped exception is for tailnet bring-up.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">100.107.153.69</domain>
+    </domain-config>
+</network-security-config>

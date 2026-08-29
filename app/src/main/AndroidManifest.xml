@@ -22,6 +22,11 @@
         android:name="android.permission.USE_BIOMETRIC"
         tools:node="remove" />
 
+    <!-- Phase 2 sync layer: reach the relay and run the gateway foreground service. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+
     <queries>
         <package android:name="org.fossify.contacts.debug" />
         <package android:name="org.fossify.contacts" />
@@ -36,6 +41,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_launcher_name"
         android:roundIcon="@mipmap/ic_launcher"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/AppTheme">
 
         <!-- Declares the app to Android Auto as a messaging (notification) app so Auto recognises
@@ -180,6 +186,25 @@
                 <data android:scheme="mmsto" />
             </intent-filter>
         </service>
+
+        <!-- Phase 2 sync layer: the master gateway foreground service. Exported so it can be
+             started via adb during on-device bring-up; started from saved config once pairing UI
+             lands. -->
+        <service
+            android:name=".services.SyncGatewayService"
+            android:exported="true"
+            android:foregroundServiceType="remoteMessaging" />
+
+        <!-- Debug-only control surface (guarded by BuildConfig.DEBUG in code). -->
+        <receiver
+            android:name=".receivers.SyncDebugReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="org.fossify.messages.debug.SYNC_ADD_DEVICE" />
+                <action android:name="org.fossify.messages.debug.SYNC_INBOUND" />
+                <action android:name="org.fossify.messages.debug.SYNC_READ" />
+            </intent-filter>
+        </receiver>
 
         <service android:name="com.android.mms.transaction.TransactionService" />
 

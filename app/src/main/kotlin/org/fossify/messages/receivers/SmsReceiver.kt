@@ -24,6 +24,7 @@ import org.fossify.messages.extensions.showReceivedMessageNotification
 import org.fossify.messages.extensions.updateConversationArchivedStatus
 import org.fossify.messages.helpers.ReceiverUtils.isMessageFilteredOut
 import org.fossify.messages.helpers.refreshConversations
+import org.fossify.messages.sync.SyncGateway
 import org.fossify.messages.helpers.refreshMessages
 import org.fossify.messages.models.Message
 
@@ -143,6 +144,8 @@ class SmsReceiver : BroadcastReceiver() {
 
         refreshMessages()
         refreshConversations()
+        // Phase 2 sync: fan an incoming SMS out to linked devices (no-op when the gateway is off).
+        SyncGateway.onInbound(address, body)
         context.showReceivedMessageNotification(
             messageId = newMessageId,
             isMms = false,
