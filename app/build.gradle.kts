@@ -148,6 +148,7 @@ detekt {
 
 dependencies {
     implementation(libs.fossify.commons)
+    implementation("org.fossify.sync:protocol")
     implementation(libs.eventbus)
     implementation(libs.indicator.fast.scroll)
     implementation(libs.mmslib)

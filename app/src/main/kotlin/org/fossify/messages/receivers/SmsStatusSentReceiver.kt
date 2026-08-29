@@ -19,6 +19,7 @@ import org.fossify.messages.extensions.messagingUtils
 import org.fossify.messages.extensions.notificationHelper
 import org.fossify.messages.helpers.refreshConversations
 import org.fossify.messages.helpers.refreshMessages
+import org.fossify.messages.sync.SendOutcomeBus
 
 /** Handles updating databases and states when a SMS message is sent. */
 class SmsStatusSentReceiver : SendStatusReceiver() {
@@ -53,6 +54,8 @@ class SmsStatusSentReceiver : SendStatusReceiver() {
                 }
 
                 context.messagesDB.updateType(messageId, type)
+                // Resolve any sync-layer waiter for this send (no-op for ordinary in-app sends).
+                SendOutcomeBus.complete(messageId, success = type == Sms.MESSAGE_TYPE_SENT)
                 refreshMessages()
                 refreshConversations()
             }
