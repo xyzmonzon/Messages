@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Declares Fossify Messages as an Android Auto notification (messaging) app. This lets Android Auto
+  recognise the app's MessagingStyle notifications and manage them under driving mode / Do Not
+  Disturb, instead of surfacing them as raw alerts.
+-->
+<automotiveApp>
+    <uses name="notification" />
+</automotiveApp>
