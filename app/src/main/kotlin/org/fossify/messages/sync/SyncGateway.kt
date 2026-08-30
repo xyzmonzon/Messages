@@ -72,8 +72,17 @@ object SyncGateway {
         },
     )
 
-    private fun isDefaultSmsApp(context: Context): Boolean =
-        android.provider.Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
+    private fun isDefaultSmsApp(context: Context): Boolean {
+        // RoleManager is the source of truth on Q+; getDefaultSmsPackage reads a legacy setting that
+        // isn't always in sync (e.g. when the role is granted without the old default being written).
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val rm = context.getSystemService(android.app.role.RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(android.app.role.RoleManager.ROLE_SMS)) {
+                return rm.isRoleHeld(android.app.role.RoleManager.ROLE_SMS)
+            }
+        }
+        return android.provider.Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
+    }
 
     @Synchronized
     fun start(context: Context, relayHost: String, relayPort: Int, accountId: String) {
