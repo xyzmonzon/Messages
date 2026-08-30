@@ -46,7 +46,19 @@ class RelayTransport(
     @Volatile
     private var webSocket: WebSocket? = null
 
+    @Volatile
+    private var shouldRun = false
+
+    @Volatile
+    private var reconnectDelayMs = MIN_RECONNECT_MS
+
     fun connect() {
+        shouldRun = true
+        openSocket()
+    }
+
+    private fun openSocket() {
+        if (!shouldRun) return
         val url = "ws://$relayHost:$relayPort/sync"
         val request = Request.Builder().url(url).build()
         webSocket = client.newWebSocket(request, object : WebSocketListener() {
@@ -54,6 +66,7 @@ class RelayTransport(
                 // Relay handshake: a JSON RelayHello text frame, then binary frames.
                 val hello = """{"accountId":"$accountId","deviceId":"$masterDeviceId","role":"MASTER"}"""
                 webSocket.send(hello)
+                reconnectDelayMs = MIN_RECONNECT_MS // reset backoff on a good connection
                 onLog("relay connected: $url")
             }
 
@@ -70,12 +83,32 @@ class RelayTransport(
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 onLog("relay socket failure: ${t.message}")
+                scheduleReconnect()
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 onLog("relay socket closed: $code $reason")
+                scheduleReconnect()
             }
         })
+    }
+
+    /**
+     * Reconnect with exponential backoff so a dropped socket (Doze, network change, relay restart)
+     * heals on its own. Without this the phone silently falls off the sync network until the app is
+     * restarted. On reconnect the servants drive their own backfill, so no state is lost.
+     */
+    private fun scheduleReconnect() {
+        if (!shouldRun) return
+        val delay = reconnectDelayMs
+        reconnectDelayMs = (reconnectDelayMs * 2).coerceAtMost(MAX_RECONNECT_MS)
+        scope.launch {
+            kotlinx.coroutines.delay(delay)
+            if (shouldRun) {
+                onLog("relay reconnecting…")
+                openSocket()
+            }
+        }
     }
 
     override suspend fun send(deviceId: String, envelope: Envelope) {
@@ -85,7 +118,13 @@ class RelayTransport(
     }
 
     fun close() {
+        shouldRun = false
         webSocket?.close(1000, "gateway stopping")
         webSocket = null
+    }
+
+    companion object {
+        private const val MIN_RECONNECT_MS = 2_000L
+        private const val MAX_RECONNECT_MS = 30_000L
     }
 }
