@@ -85,13 +85,15 @@ class MessagingUtils(val context: Context) {
     }
 
     /** Send an SMS message given [text] and [addresses]. A [SmsException] is thrown in case any errors occur. */
+    /** Returns the telephony message id of the last recipient's row (for sync send-status correlation). */
     fun sendSmsMessage(
         text: String,
         addresses: Set<String>,
         subId: Int,
         requireDeliveryReport: Boolean,
         messageId: Long? = null
-    ) {
+    ): Long? {
+        var lastMessageId: Long? = null
         if (addresses.size > 1) {
             // insert a dummy message for this thread if it is a group message
             val broadCastThreadId = context.getThreadId(addresses.toSet())
@@ -111,6 +113,7 @@ class MessagingUtils(val context: Context) {
                 timestamp = System.currentTimeMillis(), threadId = threadId,
                 messageId = messageId
             )
+            lastMessageId = messageUri.lastPathSegment?.toLongOrNull() ?: lastMessageId
             try {
                 context.smsSender.sendMessage(
                     subId = subId, destination = address, body = text, serviceCenter = null,
@@ -121,6 +124,7 @@ class MessagingUtils(val context: Context) {
                 throw e // propagate error to caller
             }
         }
+        return lastMessageId
     }
 
     fun updateSmsMessageSendingStatus(messageUri: Uri?, type: Int) {

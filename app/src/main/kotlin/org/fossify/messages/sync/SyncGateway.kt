@@ -10,6 +10,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.fossify.messages.extensions.getMessagesDB
+import org.fossify.messages.extensions.messagingUtils
+import org.fossify.messages.messaging.getSendMessageSettings
 import org.fossify.sync.protocol.DeviceCapability
 import org.fossify.sync.protocol.DevicePlatform
 import org.fossify.sync.protocol.DeviceProfile
@@ -43,18 +45,35 @@ object SyncGateway {
     @Volatile private var running = false
 
     /**
-     * The radio the engine transmits through. During bring-up this is a loopback that reports
-     * success without touching the cellular modem (so the sync plane can be proven without holding
-     * the default-SMS role). Swap for [MessagesRadio] once the app holds the SMS role on the phone.
+     * Override to force a specific radio (tests). Normally null: the gateway picks the real
+     * [MessagesRadio] when the app holds the default-SMS role, else a loopback for bring-up.
      */
-    var radio: Radio = LoopbackRadio()
+    var radioOverride: Radio? = null
 
     private class LoopbackRadio : Radio {
         override suspend fun transmit(send: org.fossify.sync.protocol.MsgSend): Radio.Result {
-            Log.i(TAG, "loopback radio 'sent': to=${send.addresses} body=${send.body.take(40)}")
+            Log.i(TAG, "loopback radio 'sent' (app is not default SMS): to=${send.addresses}")
             return Radio.Result(success = true)
         }
     }
+
+    /** Real SMS send via the app's send path, correlated to the sent-status broadcast. */
+    private fun realRadio(appContext: Context): Radio = MessagesRadio(
+        dispatch = { send ->
+            val settings = appContext.getSendMessageSettings()
+            val id = appContext.messagingUtils.sendSmsMessage(
+                text = send.body,
+                addresses = send.addresses.toSet(),
+                subId = settings.subscriptionId,
+                requireDeliveryReport = settings.deliveryReports,
+            ) ?: throw IllegalStateException("send produced no message id")
+            Log.i(TAG, "real radio dispatched SMS to ${send.addresses}, id=$id")
+            id
+        },
+    )
+
+    private fun isDefaultSmsApp(context: Context): Boolean =
+        android.provider.Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
 
     @Synchronized
     fun start(context: Context, relayHost: String, relayPort: Int, accountId: String) {
@@ -65,6 +84,13 @@ object SyncGateway {
         val appContext = context.applicationContext
         val keys = DeviceIdentity.getOrCreate(appContext)
         val journal = RoomJournalStore(appContext.getMessagesDB().JournalDao())
+        val radio = radioOverride ?: if (isDefaultSmsApp(appContext)) {
+            Log.i(TAG, "using real SMS radio (app is default SMS)")
+            realRadio(appContext)
+        } else {
+            Log.i(TAG, "using loopback radio (app is not default SMS)")
+            LoopbackRadio()
+        }
 
         val transport = RelayTransport(
             relayHost = relayHost,
