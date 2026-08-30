@@ -54,6 +54,10 @@ import org.fossify.messages.databases.MessagesDatabase
 import org.fossify.messages.helpers.AttachmentUtils.parseAttachmentNames
 import org.fossify.messages.helpers.Config
 import org.fossify.messages.helpers.CurrentOpenThread
+import org.fossify.messages.helpers.CAR_CONNECTION_NOT_CONNECTED
+import org.fossify.messages.helpers.getCarConnectionType
+import org.fossify.messages.helpers.isCarConnected
+import org.fossify.messages.helpers.isDndActive
 import org.fossify.messages.helpers.FILE_SIZE_NONE
 import org.fossify.messages.helpers.MAX_MESSAGE_LENGTH
 import org.fossify.messages.helpers.MESSAGES_LIMIT
@@ -1077,6 +1081,18 @@ fun Context.showReceivedMessageNotification(
         ensureBackgroundThread {
             markThreadMessagesRead(threadId)
         }
+        return
+    }
+
+    // Obey Do Not Disturb while driving. Android Auto reads *posted* message notifications regardless
+    // of whether the phone silenced them, so the only way to not disturb the driver is to not post at
+    // all when the phone is projected to a car and DND is on. The message is already saved to the DB,
+    // so it's simply waiting unread until DND ends / the user checks the phone.
+    val carType = getCarConnectionType()
+    val dndOn = isDndActive()
+    android.util.Log.d("FossifyDnd", "notif decision: carConnection=$carType dndActive=$dndOn thread=$threadId")
+    if (carType != CAR_CONNECTION_NOT_CONNECTED && dndOn) {
+        android.util.Log.d("FossifyDnd", "suppressed message notification (driving + DND)")
         return
     }
 

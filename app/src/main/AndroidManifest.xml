@@ -30,6 +30,8 @@
     <queries>
         <package android:name="org.fossify.contacts.debug" />
         <package android:name="org.fossify.contacts" />
+        <!-- So the CarConnection content provider (Android Auto host) is visible for DND-while-driving. -->
+        <provider android:authorities="androidx.car.app.connection" />
     </queries>
 
     <uses-feature android:name="android.hardware.telephony" />
