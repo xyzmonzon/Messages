@@ -41,6 +41,19 @@ class SyncDebugReceiver : BroadcastReceiver() {
                 val address = intent.getStringExtra("address") ?: return
                 SyncGateway.onLocalRead(address)
             }
+
+            // Dump (and optionally clear) the persistent DND decision ring log to logcat, so a
+            // drive can be diagnosed after the fact regardless of logcat rollover:
+            //   adb shell am broadcast -a org.fossify.messages.debug.DND_LOG -p org.fossify.messages.debug
+            ACTION_DND_LOG -> {
+                val entries = org.fossify.messages.helpers.DndDecisionLog.dump(context)
+                Log.i("FossifyDnd", "---- DND decision log (${entries.size} entries) ----")
+                entries.forEach { Log.i("FossifyDnd", it) }
+                Log.i("FossifyDnd", "---- end ----")
+                if (intent.getBooleanExtra("clear", false)) {
+                    org.fossify.messages.helpers.DndDecisionLog.clear(context)
+                }
+            }
         }
     }
 
@@ -48,5 +61,6 @@ class SyncDebugReceiver : BroadcastReceiver() {
         const val ACTION_ADD_DEVICE = "org.fossify.messages.debug.SYNC_ADD_DEVICE"
         const val ACTION_INBOUND = "org.fossify.messages.debug.SYNC_INBOUND"
         const val ACTION_READ = "org.fossify.messages.debug.SYNC_READ"
+        const val ACTION_DND_LOG = "org.fossify.messages.debug.DND_LOG"
     }
 }

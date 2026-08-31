@@ -10,6 +10,7 @@ import org.fossify.commons.extensions.hasPermission
 import org.fossify.commons.helpers.PERMISSION_READ_CONTACTS
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.messages.extensions.rescheduleAllScheduledMessages
+import org.fossify.messages.helpers.CarConnectionMonitor
 import org.fossify.messages.helpers.MessagingCache
 
 class App : FossifyApp() {
@@ -17,6 +18,9 @@ class App : FossifyApp() {
 
     override fun onCreate() {
         super.onCreate()
+        // Track Android Auto projection state for the whole app lifetime, so DND-while-driving
+        // suppression doesn't depend on a cold provider query at notification time.
+        CarConnectionMonitor.start(this)
         if (hasPermission(PERMISSION_READ_CONTACTS)) {
             listOf(
                 ContactsContract.Contacts.CONTENT_URI,

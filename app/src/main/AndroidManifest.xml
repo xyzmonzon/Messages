@@ -205,6 +205,7 @@
                 <action android:name="org.fossify.messages.debug.SYNC_ADD_DEVICE" />
                 <action android:name="org.fossify.messages.debug.SYNC_INBOUND" />
                 <action android:name="org.fossify.messages.debug.SYNC_READ" />
+                <action android:name="org.fossify.messages.debug.DND_LOG" />
             </intent-filter>
         </receiver>
 
