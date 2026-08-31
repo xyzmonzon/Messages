@@ -118,6 +118,7 @@ object SyncGateway {
             registry = registry,
             transport = transport,
             radio = radio,
+            messageStore = MessagesStore(appContext),
         )
         this.engine = engine
         this.transport = transport
