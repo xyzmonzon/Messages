@@ -15,6 +15,7 @@ dependencyResolutionManagement {
     }
 }
 include(":app")
+include(":wear")
 
 // The cross-device sync library lives in the sibling `fossify-sync` project. A composite build lets
 // the app depend on org.fossify.sync:protocol during development; CI/release will consume the

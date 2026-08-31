@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Fossify SMS</string>
+    <string name="conversations_empty">No conversations yet</string>
+    <string name="new_conversation">+ New message</string>
+    <string name="settings">Settings</string>
+    <string name="connecting">Connecting to phone…</string>
+    <string name="disconnected">Offline — retrying</string>
+    <string name="reply_hint">Reply</string>
+    <string name="send">Send</string>
+</resources>

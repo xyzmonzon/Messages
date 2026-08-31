@@ -11,6 +11,7 @@ import org.fossify.commons.extensions.getStringValue
 import org.fossify.commons.extensions.queryCursor
 import org.fossify.messages.extensions.getConversations
 import org.fossify.messages.extensions.getMessages
+import org.fossify.messages.extensions.getThreadParticipants
 import org.fossify.messages.helpers.MESSAGES_LIMIT
 import org.fossify.messages.models.Message
 import org.fossify.sync.protocol.HistoryMessage
@@ -38,11 +39,10 @@ class MessagesStore(private val context: Context) : MessageStore {
             .filterNot { it.isArchived }
             .sortedByDescending { it.date }
             .map { c ->
-                val addresses = c.phoneNumber
-                    .split(SEPARATORS)
-                    .map { it.trim() }
-                    .filter { it.isNotEmpty() }
-                    .ifEmpty { listOf(c.phoneNumber) }
+                // Use the FULL participant set for the key. Conversation.phoneNumber holds only the
+                // first member for a group, so a group sharing its first member with a 1:1 thread
+                // would otherwise collide on threadKey and the two would merge.
+                val addresses = threadAddresses(c.threadId).ifEmpty { listOf(c.phoneNumber) }
                 ThreadSummary(
                     serverThreadId = c.threadId,
                     threadKey = ThreadKey.of(addresses),
@@ -77,8 +77,9 @@ class MessagesStore(private val context: Context) : MessageStore {
         val hasMore = raw.size > pageLimit
         val page = if (hasMore) raw.subList(raw.size - pageLimit, raw.size) else raw
 
-        val addresses = page.map { it.senderPhoneNumber }.filter { it.isNotEmpty() }.distinct()
-        val threadKey = ThreadKey.of(addresses.ifEmpty { listOf(serverThreadId.toString()) })
+        // Key by the full participant set (same as the thread list) so a group and a 1:1 sharing a
+        // member never collide — computing the key from page senders alone would drift per page.
+        val threadKey = ThreadKey.of(threadAddresses(serverThreadId).ifEmpty { listOf(serverThreadId.toString()) })
 
         val messages = page.map { m ->
             HistoryMessage(
@@ -142,15 +143,21 @@ class MessagesStore(private val context: Context) : MessageStore {
         return mime
     }
 
+    /** All participant phone numbers for a thread (the whole group, not just the first member). */
+    private fun threadAddresses(threadId: Long): List<String> =
+        try {
+            context.getThreadParticipants(threadId, null)
+                .mapNotNull { it.phoneNumbers.firstOrNull()?.normalizedNumber?.ifBlank { it.phoneNumbers.firstOrNull()?.value } }
+                .filter { it.isNotBlank() }
+                .distinct()
+        } catch (_: Exception) {
+            emptyList()
+        }
+
     private fun statusOf(m: Message): SendStatus = when {
         m.isReceivedMessage() -> SendStatus.SENT
         m.type == Sms.MESSAGE_TYPE_FAILED -> SendStatus.FAILED
         m.type == Sms.MESSAGE_TYPE_OUTBOX || m.type == Sms.MESSAGE_TYPE_QUEUED -> SendStatus.HANDED_TO_RADIO
         else -> SendStatus.SENT
-    }
-
-    companion object {
-        // Group conversations may store multiple recipients joined by these separators.
-        private val SEPARATORS = Regex("[|;,]")
     }
 }
