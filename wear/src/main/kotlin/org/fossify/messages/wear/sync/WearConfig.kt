@@ -21,7 +21,7 @@ data class WearConfig(
         private const val DEFAULT_ACCOUNT = "roman-live"
         private const val DEFAULT_DEVICE_ID = "watch"
         private const val DEFAULT_MASTER_PUB =
-            "MCowBQYDK2VwAyEAEfAg4OIbmIhrpdxNk5hC9Lbfnxqd8I6aPdkU7QgT+Nc="
+            "MCowBQYDK2VwAyEAvlF5YijT/AVtlHrAd1L1mIthkkMIAEl3I5Z2/YGaZhI="
 
         fun load(context: Context): WearConfig {
             val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
