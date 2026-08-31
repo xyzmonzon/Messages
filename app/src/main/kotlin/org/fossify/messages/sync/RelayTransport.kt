@@ -63,11 +63,28 @@ class RelayTransport(
         val request = Request.Builder().url(url).build()
         webSocket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                // Relay handshake: a JSON RelayHello text frame, then binary frames.
+                // Relay handshake: a JSON RelayHello text frame, then (if auth is on) a challenge.
                 val hello = """{"accountId":"$accountId","deviceId":"$masterDeviceId","role":"MASTER"}"""
                 webSocket.send(hello)
                 reconnectDelayMs = MIN_RECONNECT_MS // reset backoff on a good connection
-                onLog("relay connected: $url")
+                onLog("relay socket open, authenticating: $url")
+            }
+
+            // Ed25519 connection auth (text frames): sign the relay's nonce with the master key.
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                try {
+                    val obj = org.json.JSONObject(text)
+                    when (obj.optString("type")) {
+                        "AUTH_CHALLENGE" -> {
+                            val nonce = android.util.Base64.decode(obj.getString("nonce"), android.util.Base64.NO_WRAP)
+                            val sig = org.fossify.sync.protocol.SyncCrypto.sign(nonce, signingKey)
+                            webSocket.send("""{"sig":"${android.util.Base64.encodeToString(sig, android.util.Base64.NO_WRAP)}"}""")
+                        }
+                        "AUTH_OK" -> onLog("relay connected (authenticated)")
+                    }
+                } catch (e: Exception) {
+                    onLog("auth handshake failed: ${e.message}")
+                }
             }
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {

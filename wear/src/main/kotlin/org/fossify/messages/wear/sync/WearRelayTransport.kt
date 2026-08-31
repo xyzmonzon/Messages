@@ -63,9 +63,29 @@ class WearRelayTransport(
                 val hello = """{"accountId":"${config.account}","deviceId":"${config.deviceId}","role":"SERVANT"}"""
                 webSocket.send(hello)
                 reconnectDelayMs = MIN_RECONNECT_MS
-                onStatus(true, "connected")
-                Log.i(TAG, "relay connected: ${config.relayUrl}")
-                scope.launch { onConnected() }
+                onStatus(false, "authenticating")
+                Log.i(TAG, "relay socket open, authenticating: ${config.relayUrl}")
+            }
+
+            // Auth handshake arrives as text frames; sign the nonce, sync on AUTH_OK.
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                try {
+                    val obj = org.json.JSONObject(text)
+                    when (obj.optString("type")) {
+                        "AUTH_CHALLENGE" -> {
+                            val nonce = Base64.decode(obj.getString("nonce"), Base64.NO_WRAP)
+                            val sig = org.fossify.sync.protocol.SyncCrypto.sign(nonce, signingKey)
+                            webSocket.send("""{"sig":"${Base64.encodeToString(sig, Base64.NO_WRAP)}"}""")
+                        }
+                        "AUTH_OK" -> {
+                            onStatus(true, "connected")
+                            Log.i(TAG, "relay authenticated: ${config.relayUrl}")
+                            scope.launch { onConnected() }
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "auth handshake failed: ${e.message}")
+                }
             }
 
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
