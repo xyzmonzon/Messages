@@ -21,6 +21,15 @@ object WearDeviceIdentity {
     private const val KEY_BOX_PRIV = "box_priv"
     private const val KEY_BOX_PUB = "box_pub"
 
+    // Baked "watch" identity — pre-authorized in the relay roster and registered on the phone. Every
+    // fresh install adopts it, so a standalone watch reachable only over LTE (no adb) is trusted
+    // without a per-device pairing step. Personal-build convenience; a public build would pair per
+    // device instead of shipping a key.
+    private const val BAKED_SIGN_PRIV = "MFECAQEwBQYDK2VwBCIEIDGO+NgBpsriyBRV/uILYkDTS+b8eUt9f2oAI+Plu15igSEA2U0cQkoI1i9eZx759dJKsog8Zu2MLorsieF49DdQl6E="
+    private const val BAKED_SIGN_PUB = "MCowBQYDK2VwAyEA2U0cQkoI1i9eZx759dJKsog8Zu2MLorsieF49DdQl6E="
+    private const val BAKED_BOX_PRIV = "MFECAQEwBQYDK2VuBCIEIOCDfPh7ftz0e52qyItBYe8vj9TmTLNX5AGss057p2pdgSEA8rcnhkSb+Ca6jUrn6n2jnV3pM1XfpSS73T/8rddNODQ="
+    private const val BAKED_BOX_PUB = "MCowBQYDK2VuAyEA8rcnhkSb+Ca6jUrn6n2jnV3pM1XfpSS73T/8rddNODQ="
+
     @Volatile
     private var cached: SyncCrypto.DeviceKeys? = null
 
@@ -35,11 +44,23 @@ object WearDeviceIdentity {
                     agreement = load(prefs, KEY_BOX_PRIV, KEY_BOX_PUB, "X25519"),
                 )
             } else {
-                SyncCrypto.generateDeviceKeys().also { save(context, it) }
+                bakedKeys().also { save(context, it) }
             }
             cached = keys
             return keys
         }
+    }
+
+    private fun bakedKeys(): SyncCrypto.DeviceKeys = SyncCrypto.DeviceKeys(
+        signing = keyPairOf(BAKED_SIGN_PRIV, BAKED_SIGN_PUB, "Ed25519"),
+        agreement = keyPairOf(BAKED_BOX_PRIV, BAKED_BOX_PUB, "X25519"),
+    )
+
+    private fun keyPairOf(privB64: String, pubB64: String, algorithm: String): KeyPair {
+        val factory = KeyFactory.getInstance(algorithm)
+        val priv = factory.generatePrivate(PKCS8EncodedKeySpec(unb64(privB64)))
+        val pub = factory.generatePublic(X509EncodedKeySpec(unb64(pubB64)))
+        return KeyPair(pub, priv)
     }
 
     /** The watch's Ed25519 public key, base64 (X.509/SPKI) — register this on the phone once. */
