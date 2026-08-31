@@ -118,7 +118,11 @@ private fun ReplyField(onSend: (String) -> Unit) {
                     highlightColor = accent
                     textSize = 15f
                     setPadding(28, 20, 28, 20)
-                    maxLines = 4
+                    // Single-line so the watch keyboard's action key is "Send" (a multi-line field
+                    // offers a newline instead, and there's no separate send button on the watch).
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT
+                    maxLines = 1
+                    isSingleLine = true
                     imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_FULLSCREEN
                     setOnEditorActionListener { v, actionId, _ ->
                         if (actionId == EditorInfo.IME_ACTION_SEND) {
